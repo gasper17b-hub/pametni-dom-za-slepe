@@ -1,0 +1,20 @@
+# Kopiraj v config.yaml in vpiši svoje podatke.
+home_assistant:
+  url: "http://homeassistant.local:8123"
+  zeton: "VPISI_LONG_LIVED_ACCESS_TOKEN"   # Profil -> Security -> Long-lived access tokens
+
+govor:
+  hitrost: 170        # besed na minuto
+  # glas: "slovenian" # ime glasu iz sistema (opcijsko)
+
+interval_sekund: 2
+
+# Prazen seznam = vse entitete. Priporočeno: samo pomembne.
+entitete:
+  - binary_sensor.vhodna_vrata
+  - binary_sensor.zvonec
+  - binary_sensor.voda_kopalnica
+  - binary_sensor.detektor_dima
+  - lock.vhodna_vrata
+  - light.dnevna_soba
+  - sensor.temperatura_dnevna
