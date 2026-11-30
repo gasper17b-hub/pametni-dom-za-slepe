@@ -2,7 +2,7 @@
 
 **Lahko slepi upravljajo pametne inštalacije?** Raziskovalna naloga, Šolski center Velenje, Elektro in računalniška šola, 2026.
 
-Avtorja: Gašper Jelenko in Janez Matevž Atelšek · Mentor: Peter Vrčkovnik, dipl. inž. el.
+Avtor: Gašper Jelenko (s soavtorjem) · Mentor: Peter Vrčkovnik, dipl. inž. el.
 
 > *EN: GAMA is a low-cost (~€300), modular smart-home prototype for blind and visually impaired people. ESP32 sensor nodes send data over Wi-Fi to a Raspberry Pi, which shows it on a touchscreen and outputs it on a self-built servo-driven Braille display (BrailleBot). Tested with the Intermunicipal Association of the Blind and Visually Impaired, Celje (Slovenia).*
 
