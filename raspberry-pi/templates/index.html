@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="sl">
+<head>
+  <meta charset="UTF-8">
+  <!-- Responsive nastavitve za telefone/tablice -->
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>GAMA</title>
+
+  <style>
+    /* Osnovni izgled strani */
+    body{
+      font-family: system-ui, sans-serif;
+      background:#020617;
+      color:#e5e7eb;
+      margin:0;
+      height:100vh;
+      overflow:hidden; /* brez scrollanja */
+    }
+
+    /* Ko naprava zaspi, zatemnimo UI */
+    body.dimmed{
+      filter:brightness(.35);
+      transition:filter .4s ease;
+    }
+
+    /* Ekrani (home/sensors/info/settings) — prikazujemo samo active */
+    .screen{display:none;width:100%;height:100%}
+    .screen.active{display:flex;align-items:center;justify-content:center}
+
+    /* Kartica z vsebino */
+    .card{
+      background:#0f172a;
+      padding:24px 28px;
+      border-radius:18px;
+      box-shadow:0 20px 50px rgba(0,0,0,.6);
+      width:min(520px,92vw);
+    }
+
+    /* Naslov (ikona + tekst) */
+    .title{display:flex;align-items:center;gap:.8rem;margin-bottom:14px}
+    .gamma{font-size:2.4rem;color:#22c55e;filter:drop-shadow(0 0 10px rgba(34,197,94,.6))}
+    .gama{font-size:2rem;font-weight:800;letter-spacing:.25rem}
+
+    /* Meni gumbi (2x2 mreža) */
+    .menu{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:20px}
+    .btn{
+      background:#020617;
+      border:1px solid #1f2937;
+      border-radius:14px;
+      padding:18px 14px;
+      text-align:center;
+      cursor:pointer;
+      transition:.15s;
+      user-select:none; /* da se tekst ne označuje ob tapu */
+    }
+    .btn:hover{border-color:#22c55e}
+    .btn span{display:block;opacity:.65;font-size:.9rem;margin-top:.3rem}
+
+    /* Topbar z "Nazaj" */
+    .topbar{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+    .back{cursor:pointer;opacity:.8}
+    .back:hover{opacity:1}
+
+    /* Label + vrednosti */
+    .label{opacity:.7;margin-top:.8rem}
+    .value{font-size:1.35rem;margin-top:.2rem}
+
+    /* Indikatorji (zelena/rdeča pika) */
+    .indicator{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:.4rem}
+    .ok{background:#22c55e}
+    .bad{background:#ef4444}
+
+    .hint{opacity:.8;line-height:1.4;margin-top:.6rem}
+
+    /* =======================
+       OVERLAY zasloni:
+       - Booting
+       - Tap to start
+       - Sleep
+       ======================= */
+
+    .overlay{
+      position:fixed;inset:0;background:#020617;
+      display:flex;align-items:center;justify-content:center;
+      z-index:999; /* nad vsem */
+    }
+    .overlay.hidden{display:none}
+    .overlay-inner{text-align:center}
+
+    .big-gamma{
+      font-size:5rem;color:#22c55e;
+      filter:drop-shadow(0 0 18px rgba(34,197,94,.7));
+    }
+
+    /* pulzirajoča pika na boot ekranu */
+    .pulse-dot{
+      width:14px;height:14px;border-radius:50%;
+      background:#22c55e;margin:14px auto;
+      animation:pulse 1.2s infinite;
+    }
+    @keyframes pulse{
+      0%{transform:scale(1);opacity:.5}
+      50%{transform:scale(1.8);opacity:1}
+      100%{transform:scale(1);opacity:.5}
+    }
+
+    /* "Luna" efekt za sleep overlay */
+    .sleep-moon{
+      width:72px;height:72px;border-radius:50%;
+      box-shadow:-18px 0 0 #22c55e;
+      filter:drop-shadow(0 0 18px rgba(34,197,94,.5));
+      animation:floaty 2.6s ease-in-out infinite;
+    }
+    @keyframes floaty{
+      0%{transform:translateY(0)}
+      50%{transform:translateY(-8px)}
+      100%{transform:translateY(0)}
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- =======================
+       BOOT OVERLAY
+       Prikaže se ob zagonu (1 sekundo), nato skrije in pokaže "Tap to start"
+       ======================= -->
+  <div id="bootOverlay" class="overlay">
+    <div class="overlay-inner">
+      <div class="big-gamma">Γ</div>
+      <div class="pulse-dot"></div>
+      <div>Booting…</div>
+    </div>
+  </div>
+
+  <!-- =======================
+       TAP OVERLAY
+       Uporabnik mora prvič kliknit (tap), da se odklene meni
+       (koristno za kiosk režim)
+       ======================= -->
+  <div id="tapOverlay" class="overlay hidden">
+    <div class="overlay-inner">
+      <div class="big-gamma">Γ</div>
+      <div>Tap to start</div>
+    </div>
+  </div>
+
+  <!-- =======================
+       SLEEP OVERLAY
+       Po 2 minutah neaktivnosti se pokaže "Sleep"
+       ======================= -->
+  <div id="sleepOverlay" class="overlay hidden">
+    <div class="overlay-inner">
+      <div class="sleep-moon"></div>
+      <div>Sleep</div>
+    </div>
+  </div>
+
+  <!-- =======================
+       HOME SCREEN
+       Glavni meni
+       ======================= -->
+  <div id="home" class="screen active">
+    <div class="card">
+      <div class="title">
+        <div class="gamma">Γ</div>
+        <div class="gama">GAMA</div>
+      </div>
+
+      <div class="menu">
+        <!-- Gumb odpre "sensors" ekran -->
+        <div class="btn" onclick="showScreen('sensors')">
+          <span data-i18n="home_sensors">Sensorji</span>
+          <span data-i18n="home_sensors_sub">temperatura, gibanje</span>
+        </div>
+
+        <!-- Gumb odpre "info" ekran -->
+        <div class="btn" onclick="showScreen('info')">
+          <span data-i18n="home_info">Info</span>
+          <span data-i18n="home_info_sub">povezava, pomoč</span>
+        </div>
+
+        <!-- Gumb odpre "settings" ekran -->
+        <div class="btn" onclick="showScreen('settings')">
+          <span data-i18n="home_settings">Nastavitve</span>
+          <span data-i18n="home_settings_sub">jezik</span>
+        </div>
+
+        <!-- Reboot Raspberry Pi (kliče /api/reboot) -->
+        <div class="btn" onclick="rebootPi()">
+          Reboot
+          <span>Restart Raspberry Pi</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================
+       SENSORS SCREEN
+       Prikaz zadnjih meritev iz /latest
+       ======================= -->
+  <div id="sensors" class="screen">
+    <div class="card">
+      <div class="topbar">
+        <div class="back" onclick="showScreen('home')">← <span data-i18n="back">Nazaj</span></div>
+      </div>
+
+      <!-- Tukaj JS periodično posodablja vrednosti -->
+      <div class="label" data-i18n="temperature">Temperatura</div>
+      <div class="value" id="temp">-- °C</div>
+
+      <div class="label" data-i18n="humidity">Vlaga</div>
+      <div class="value" id="hum">-- %</div>
+
+      <div class="label">AQI</div>
+      <div class="value" id="aqi">--</div>
+
+      <div class="label">eCO2</div>
+      <div class="value" id="eco2">-- ppm</div>
+
+      <div class="label">TVOC</div>
+      <div class="value" id="tvoc">-- ppb</div>
+
+      <div class="label" data-i18n="distance">Razdalja</div>
+      <div class="value" id="dist">-- cm</div>
+
+      <div class="label" data-i18n="light">Luč</div>
+      <div class="value">
+        <!-- rdeča/zelena pika + tekst ON/OFF -->
+        <span id="lightDot" class="indicator bad"></span>
+        <span id="lightText">--</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================
+       INFO SCREEN
+       Prikaz WiFi + internet statusa iz /netinfo
+       Če ni interneta, pokaže "Start Wi-Fi setup"
+       ======================= -->
+  <div id="info" class="screen">
+    <div class="card">
+      <div class="topbar">
+        <div class="back" onclick="showScreen('home')">← <span data-i18n="back">Nazaj</span></div>
+      </div>
+
+      <div class="label" data-i18n="wifi">Wi-Fi</div>
+      <div class="value">
+        <span id="wifiDot" class="indicator bad"></span>
+        <span id="wifiStatus">--</span>
+      </div>
+      <div class="hint" id="wifiDetails">--</div>
+
+      <br>
+
+      <div class="label" data-i18n="internet">Internet</div>
+      <div class="value">
+        <span id="netDot" class="indicator bad"></span>
+        <span id="netStatus">--</span>
+      </div>
+
+      <!-- Box za WiFi setup se pokaže samo, ko NI interneta -->
+      <div id="setupBox" style="display:none">
+        <br>
+        <div class="btn" onclick="startSetup()">
+          Start Wi-Fi setup
+          <span>GAMA-SETUP</span>
+        </div>
+        <div class="hint">Geslo: <b>GAMA12345</b></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- =======================
+       SETTINGS SCREEN
+       Nastavitev jezika prek /api/settings/language
+       ======================= -->
+  <div id="settings" class="screen">
+    <div class="card">
+      <div class="topbar">
+        <div class="back" onclick="showScreen('home')">← <span data-i18n="back">Nazaj</span></div>
+      </div>
+
+      <div class="label" data-i18n="language_label">Jezik</div>
+      <div style="display:flex;gap:12px;margin-top:10px">
+        <div class="btn" style="flex:1" onclick="setLanguage('sl')">Slovenščina</div>
+        <div class="btn" style="flex:1" onclick="setLanguage('en')">English</div>
+      </div>
+
+      <!-- Status izpis: kateri jezik je aktiven -->
+      <div class="hint" id="langStatus">—</div>
+    </div>
+  </div>
+
+  <script>
+    // Ali je uporabnik že kliknil "Tap to start"
+    let menuUnlocked=false;
+
+    // Ali je UI v sleep stanju
+    let sleeping=false;
+
+    // Timer za sleep
+    let sleepTimer=null;
+
+    // ✅ Po 2 minutah neaktivnosti gremo v sleep
+    const SLEEP_MS=120000;
+
+    /* =======================
+       i18n (prevodi)
+       data-i18n elementi dobijo tekst iz te mape
+       ======================= */
+    const I18N={
+      sl:{
+        back:"Nazaj",
+        home_sensors:"Sensorji",
+        home_sensors_sub:"temperatura, zrak, razdalja",
+        home_info:"Info",
+        home_info_sub:"povezava, pomoč",
+        home_settings:"Nastavitve",
+        home_settings_sub:"jezik",
+        temperature:"Temperatura",
+        humidity:"Vlaga",
+        distance:"Razdalja",
+        light:"Luč",
+        wifi:"Wi-Fi",
+        internet:"Internet",
+        language_label:"Jezik"
+      },
+      en:{
+        back:"Back",
+        home_sensors:"Sensors",
+        home_sensors_sub:"temp, air, distance",
+        home_info:"Info",
+        home_info_sub:"connection, help",
+        home_settings:"Settings",
+        home_settings_sub:"language",
+        temperature:"Temperature",
+        humidity:"Humidity",
+        distance:"Distance",
+        light:"Light",
+        wifi:"Wi-Fi",
+        internet:"Internet",
+        language_label:"Language"
+      }
+    };
+
+    // Trenutni jezik (nastavi se iz /api/settings)
+    let currentLang="sl";
+
+    function applyLanguage(l){
+      // Shrani jezik in zamenjaj tekst v UI
+      currentLang=l;
+
+      // Vsem elementom z data-i18n zamenjaj textContent
+      document.querySelectorAll("[data-i18n]").forEach(e=>{
+        const k=e.dataset.i18n;
+        if(I18N[l][k]) e.textContent=I18N[l][k];
+      });
+
+      // Status izpis pod gumbi
+      document.getElementById("langStatus").textContent=
+        l==="sl"?"Aktivno: Slovenščina":"Active: English";
+    }
+
+    async function loadSettings(){
+      // Prebere nastavitve iz Pi-ja (Flask endpoint /api/settings)
+      try{
+        const r=await fetch("/api/settings",{cache:"no-store"});
+        const j=await r.json();
+        applyLanguage(j.settings.language||"sl");
+      }catch{
+        // Če pade fetch, ostani na slovenščini
+        applyLanguage("sl")
+      }
+    }
+
+    async function setLanguage(l){
+      // Najprej takoj preklopi UI lokalno (da je odziv takojšen)
+      applyLanguage(l);
+
+      // Nato shrani nastavitev na Pi
+      await fetch("/api/settings/language",{
+        method:"POST",
+        headers:{"Content-Type":"application/json"},
+        body:JSON.stringify({language:l})
+      });
+    }
+
+    /* =======================
+       Menjava ekranov (home/sensors/info/settings)
+       ======================= */
+    function showScreen(id){
+      // Če meni še ni odklenjen ali je sleep vklopljen -> ne dovolimo
+      if(!menuUnlocked||sleeping) return;
+
+      // Skrij vse screen-e
+      document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+
+      // Prikaži izbran screen
+      document.getElementById(id).classList.add("active");
+
+      // Vsak klik šteje kot aktivnost (reset sleep timer)
+      touch();
+    }
+
+    /* =======================
+       Sleep logika
+       ======================= */
+    function enterSleep(){
+      sleeping=true;
+      document.body.classList.add("dimmed");
+      document.getElementById("sleepOverlay").classList.remove("hidden");
+    }
+    function exitSleep(){
+      sleeping=false;
+      document.body.classList.remove("dimmed");
+      document.getElementById("sleepOverlay").classList.add("hidden");
+    }
+
+    // Resetira timer za sleep in nastavi novega
+    function touch(){
+      clearTimeout(sleepTimer);
+      sleepTimer=setTimeout(enterSleep,SLEEP_MS);
+    }
+
+    // Vsak klik:
+    // - prvi klik odklene meni
+    // - če smo v sleep, nas zbudi
+    // - resetira sleep timer
+    document.addEventListener("click",()=>{
+      if(!menuUnlocked){
+        menuUnlocked=true;
+        document.getElementById("tapOverlay").classList.add("hidden");
+      }
+      if(sleeping) exitSleep();
+      touch();
+    });
+
+    /* =======================
+       Boot zaporedje
+       ======================= */
+    (async()=>{
+      // simulacija "boot" (1 sekunda)
+      await new Promise(r=>setTimeout(r,1000));
+
+      // skrij boot, pokaži "tap to start"
+      document.getElementById("bootOverlay").classList.add("hidden");
+      document.getElementById("tapOverlay").classList.remove("hidden");
+
+      // naloži jezik iz nastavitev
+      loadSettings();
+    })();
+
+    /* =======================
+       PODATKI: Senzorji (/latest)
+       ======================= */
+    async function loadSensors(){
+      try{
+        const r = await fetch('/latest', {cache:'no-store'});
+        const j = await r.json();
+        if(!j.latest) return;
+
+        // L = objekt z zadnjimi podatki iz Flask-a
+        const L = j.latest;
+
+        // Posodobi temperaturo/vlago/zrak
+        document.getElementById('temp').textContent = (L.temperature ?? "--") + " °C";
+        document.getElementById('hum').textContent  = (L.humidity ?? "--") + " %";
+        document.getElementById('aqi').textContent  = (L.aqi ?? "--");
+        document.getElementById('eco2').textContent = (L.eco2 ?? "--") + " ppm";
+        document.getElementById('tvoc').textContent = (L.tvoc ?? "--") + " ppb";
+
+        // Razdalja je lahko null (če ESP pošlje null)
+        if(L.distance_cm === null || L.distance_cm === undefined){
+          document.getElementById('dist').textContent = "-- cm";
+        }else{
+          document.getElementById('dist').textContent = Number(L.distance_cm).toFixed(1) + " cm";
+        }
+
+        // Luč: indikator + tekst (ON/OFF ali PRIŽGANA/UGASNJENA)
+        const dot = document.getElementById('lightDot');
+        const txt = document.getElementById('lightText');
+        const isOn = !!L.light;
+
+        dot.className = "indicator " + (isOn ? "ok" : "bad");
+        txt.textContent = isOn ? (currentLang==="en" ? "ON" : "PRIŽGANA")
+                               : (currentLang==="en" ? "OFF" : "UGASNJENA");
+
+      }catch(e){
+        // Namerno tiho: če fetch pade, UI samo ne osveži
+      }
+    }
+
+    /* =======================
+       PODATKI: Omrežje (/netinfo)
+       ======================= */
+    async function loadNetInfo(){
+      try{
+        const r = await fetch('/netinfo', {cache:'no-store'});
+        const j = await r.json();
+        if(!j.ok) return;
+
+        // Wi-Fi status
+        const wDot = document.getElementById('wifiDot');
+        const wStat = document.getElementById('wifiStatus');
+        const wDet  = document.getElementById('wifiDetails');
+
+        if(j.wifi.connected){
+          wDot.className = "indicator ok";
+          wStat.textContent = (currentLang === "en") ? "Connected" : "Povezan";
+          wDet.textContent = `SSID: ${j.wifi.ssid || "?"} | IP: ${j.wifi.ip || "?"}`;
+        }else{
+          wDot.className = "indicator bad";
+          wStat.textContent = (currentLang === "en") ? "Not connected" : "Ni povezave";
+          wDet.textContent = (currentLang === "en") ? "Wi-Fi is not connected" : "Wi-Fi ni povezan";
+        }
+
+        // Internet status (ping)
+        const nDot = document.getElementById('netDot');
+        const nStat = document.getElementById('netStatus');
+
+        if(j.internet.connected){
+          nDot.className = "indicator ok";
+          nStat.textContent = "OK";
+        }else{
+          nDot.className = "indicator bad";
+          nStat.textContent = (currentLang === "en") ? "NO INTERNET" : "NI INTERNETA";
+        }
+
+        // Če NI interneta, pokaži setupBox (hotspot navodila)
+        const setupBox = document.getElementById('setupBox');
+        setupBox.style.display = j.internet.connected ? "none" : "block";
+
+      }catch(e){
+        // tiho ignoriramo napake
+      }
+    }
+
+    /* =======================
+       Start Wi-Fi setup
+       Kliče /api/setup/start (Flask),
+       ki naredi scan + zažene hotspot
+       ======================= */
+    async function startSetup(){
+      try{
+        const r = await fetch("/api/setup/start", { method: "POST" });
+        const j = await r.json();
+        if(j.ok){
+          alert("Wi-Fi setup started.\nNetworks found: " + j.count + "\nConnect to GAMA-SETUP on your phone.");
+        }else{
+          alert("Failed: " + (j.error || "unknown"));
+        }
+      }catch(e){
+        alert("Error starting Wi-Fi setup.");
+      }
+    }
+
+    /* =======================
+       Reboot Raspberry Pi
+       Kliče /api/reboot (Flask),
+       ki zažene "sudo reboot"
+       ======================= */
+    async function rebootPi(){
+      const ok = confirm("Si ziher da hočeš rebootat Raspberry Pi?");
+      if(!ok) return;
+
+      try{
+        const r = await fetch("/api/reboot", { method: "POST" });
+        const j = await r.json();
+        if(j.ok){
+          alert("Rebooting...");
+        }else{
+          alert("Reboot failed: " + (j.error || "unknown"));
+        }
+      }catch(e){
+        // če pade fetch, vseeno pokažemo "rebooting"
+        alert("Rebooting...");
+      }
+    }
+
+    // =======================
+    // Zagon periodičnih osvežitev
+    // =======================
+
+    // Prvič naloži podatke takoj
+    loadSensors();
+    loadNetInfo();
+
+    // Nato osvežuj:
+    setInterval(loadSensors, 2000); // senzorji na 2s
+    setInterval(loadNetInfo, 5000); // mreža na 5s
+  </script>
+
+</body>
+</html>

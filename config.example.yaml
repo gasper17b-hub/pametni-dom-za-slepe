@@ -6,6 +6,8 @@ home_assistant:
 govor:
   hitrost: 170        # besed na minuto
   # glas: "slovenian" # ime glasu iz sistema (opcijsko)
+  braille: true       # sporočila izpiši tudi v Braillovi pisavi (za Braillovo vrstico)
+  braille_sirina: 40  # število celic na vrstici
 
 interval_sekund: 2
 

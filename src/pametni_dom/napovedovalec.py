@@ -15,11 +15,17 @@ import time
 import requests
 import yaml
 
+from .braille import razdeli_na_vrstice, v_braille
 from .sporocila import PREDNOST_ALARM, sestavi_sporocilo
 
 
 class Govor:
-    def __init__(self, hitrost: int = 170, glas: str | None = None):
+    """Izgovori sporočilo in ga po želji izpiše še v Braillovi pisavi."""
+
+    def __init__(self, hitrost: int = 170, glas: str | None = None,
+                 braille: bool = False, braille_sirina: int = 40):
+        self._braille = braille
+        self._braille_sirina = braille_sirina
         import pyttsx3  # uvoz tu, da testi ne potrebujejo zvoka
 
         self._motor = pyttsx3.init()
@@ -29,6 +35,9 @@ class Govor:
 
     def povej(self, besedilo: str) -> None:
         print(f"[govor] {besedilo}")
+        if self._braille:
+            for vrstica in razdeli_na_vrstice(v_braille(besedilo), self._braille_sirina):
+                print(vrstica)
         self._motor.say(besedilo)
         self._motor.runAndWait()
 

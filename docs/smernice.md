@@ -42,6 +42,17 @@ Praktični nasveti za načrtovanje elektro in pametnih inštalacij, ki jih slepa
 - Orientacijske nočne luči v hodnikih in kopalnici (senzor gibanja).
 - Nastavljiva barvna temperatura.
 
-## 7. Preverjanje
+## 7. Braillov izpis
 
-Pred predajo naj inštalacijo preizkusi slepa oseba: vsako funkcijo mora znati uporabiti brez pomoči in brez gledanja.
+- Govor naj ne bo edini kanal. Uporabniki iz društva slepih so poudarili, da sodobne naprave **zanemarjajo brajico**, čeprav je ključna za pismenost.
+- Uporabi **8-točkovno** celico namesto 6-točkovne: več znakov in združljivost z računalniško brajico ter Braillovimi vrsticami.
+- Na Braillovem izpisu naj bodo kratki, ključni podatki: temperatura, ura, stanje luči in vrat.
+
+## 8. Omrežje
+
+- Centralna enota (npr. Raspberry Pi) potrebuje **statični IP**, sicer jo senzorski moduli po ponovnem zagonu izgubijo.
+- Gesla ne smejo biti v kodi, ki se objavi.
+
+## 9. Preverjanje
+
+Pred predajo naj inštalacijo preizkusijo slepi uporabniki (npr. v sodelovanju z lokalnim društvom slepih in slabovidnih): vsako funkcijo mora znati uporabiti brez pomoči in brez gledanja.
